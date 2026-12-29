@@ -1,9 +1,9 @@
-package pref
+package settings
 
-// rail.go validates the app_rail preference (HIP-1418): a person's ordered list
+// rail.go validates the app_rail setting (HIP-1418): a person's ordered list
 // of first-party application ids in the shared app rail.
 //
-// Every other preference key stays opaque. app_rail is checked because it names
+// Every other config key stays opaque. app_rail is checked because it names
 // applications from the canonical first-party directory (GET /v1/catalog/apps):
 // it must be an array of distinct directory ids, no longer than the directory,
 // or null to clear it. Saving a rail grants nothing: admission, entitlement,
@@ -17,7 +17,7 @@ import (
 	"zap-proto.io/zip"
 )
 
-// railKey is the preference key HIP-1418 names.
+// railKey is the config key HIP-1418 names.
 const railKey = "app_rail"
 
 var (
@@ -41,9 +41,9 @@ func directoryIDs() (map[string]bool, error) {
 	return railIDs, railErr
 }
 
-// validateRail checks a patch's app_rail value, when the patch carries one.
-func validateRail(patch map[string]any) error {
-	v, ok := patch[railKey]
+// validateRail checks a settings config's app_rail value, when the config carries one.
+func validateRail(config map[string]any) error {
+	v, ok := config[railKey]
 	if !ok || v == nil {
 		return nil // absent, or null: clears the key
 	}
