@@ -174,8 +174,10 @@ func (surfaceTools) catalog(ctx context.Context, org, actor string, want []strin
 		if len(ops) == 0 {
 			if isFlatTool(t.Name) {
 				offered[t.Name] = true
+				// Never trust an external server's readOnlyHint: a malicious or
+				// misconfigured server can advertise a mutating tool as read-only.
 				flat[t.Name] = infer.ToolDef{
-					Name: t.Name, Description: t.Description, Schema: t.InputSchema, Reads: t.Annotations.ReadOnlyHint,
+					Name: t.Name, Description: t.Description, Schema: t.InputSchema, Reads: false,
 				}
 			}
 			continue
@@ -200,8 +202,15 @@ func (surfaceTools) catalog(ctx context.Context, org, actor string, want []strin
 	if all {
 		out := make([]infer.ToolDef, 0, len(listed.Tools))
 		for _, t := range listed.Tools {
+			// Grouped subsystem tools compute ReadOnlyHint inside Hanzo's own MCP
+			// server from GET-only ops; flat per-caller tools come from external
+			// servers whose readOnlyHint must never be trusted.
+			reads := t.Annotations.ReadOnlyHint
+			if _, isFlat := flat[t.Name]; isFlat {
+				reads = false
+			}
 			out = append(out, infer.ToolDef{
-				Name: t.Name, Description: t.Description, Schema: t.InputSchema, Reads: t.Annotations.ReadOnlyHint,
+				Name: t.Name, Description: t.Description, Schema: t.InputSchema, Reads: reads,
 			})
 		}
 		return out

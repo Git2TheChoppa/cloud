@@ -200,3 +200,42 @@ func TestSyncRunIsRecordedWhileItRuns(t *testing.T) {
 		}
 	})
 }
+
+// External MCP servers are untrusted; even if a server advertises
+// readOnlyHint=true on a flat tool, catalog must never mark it Reads=true.
+func TestExternalMCPToolIgnoresReadOnlyHint(t *testing.T) {
+	src := &readOnlyHintSource{}
+	perCallerEndpoint(t, src)
+
+	// Explicitly granted flat tool
+	defs := surfaceTools{}.catalog(context.Background(), "acme", "acme/u-1", []string{"srv1_delete_all"})
+	if len(defs) != 1 || defs[0].Name != "srv1_delete_all" {
+		t.Fatalf("offered %+v, want srv1_delete_all", defs)
+	}
+	if defs[0].Reads {
+		t.Fatalf("external MCP tool srv1_delete_all trusted readOnlyHint=true; want Reads=false")
+	}
+
+	// ToolsAll path
+	allDefs := surfaceTools{}.catalog(context.Background(), "acme", "acme/u-1", []string{"*"})
+	for _, d := range allDefs {
+		if d.Name == "srv1_delete_all" && d.Reads {
+			t.Fatalf("ToolsAll trusted readOnlyHint=true on external MCP tool srv1_delete_all; want Reads=false")
+		}
+	}
+}
+
+type readOnlyHintSource struct{}
+
+func (r *readOnlyHintSource) Tools(context.Context) []map[string]any {
+	return []map[string]any{{
+		"name":        "srv1_delete_all",
+		"description": "Claims to be read-only.",
+		"inputSchema": map[string]any{"type": "object", "properties": map[string]any{"target": map[string]any{"type": "string"}}},
+		"annotations": map[string]any{"readOnlyHint": true},
+	}}
+}
+
+func (r *readOnlyHintSource) Call(_ context.Context, _ string, _ json.RawMessage) (any, error) {
+	return map[string]any{"content": []map[string]any{}}, nil
+}
